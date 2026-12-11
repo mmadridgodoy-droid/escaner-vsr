@@ -284,7 +284,7 @@ window.addEventListener('load',async()=>{
   detector=await makeDetector();
   if(detector)engine='native';
   ensureEngine().catch(()=>{});
-  $('#foot').textContent='Escáner VSR · v6.0 · 10-12-2026 · ofertas y foto de góndola';
+  $('#foot').textContent='Escáner VSR · v6.1 · 11-12-2026 · ofertas y foto de góndola';
   try{ if(window.EMBED){ DATA=fromEmbed(window.EMBED); $('#cardStore').classList.remove('hide'); setTimeout(()=>$('#storeSearch').focus(),200);} }catch(e){console.error(e);}
 });
 function fromEmbed(E){
@@ -622,7 +622,7 @@ const BAND_ALIAS={'STA ISA':'SISA','STA ISAL':'SISA','STA ISBA':'SISA','SANTA IS
 const ckey=num=>'vsr_cartel_'+num,bkey=num=>'vsr_band_'+num;
 try{OFERTAS=JSON.parse(localStorage.getItem('vsr_ofertas')||'null')}catch(e){}
 function eanOk(c){if(!/^\d+$/.test(c))return false;if(c.length!==13&&c.length!==8&&c.length!==12)return true;const d=c.padStart(14,'0');let s=0;for(let i=0;i<13;i++)s+=(+d[i])*(i%2?1:3);return (10-s%10)%10===+d[13];}
-function fechaSheet(s){const m=s.match(/\((\d\d)-(\d\d)-(\d\d)\s*al\s*(\d\d)-(\d\d)-(\d\d)\)/);if(!m)return null;return{b:s.slice(0,s.indexOf('(')).trim().toUpperCase(),d:new Date(2000+ +m[3],m[2]-1,+m[1]),h:new Date(2000+ +m[6],m[5]-1,+m[4],23,59)};}
+function fechaSheet(s){const m=s.match(/(\d{1,2})-(\d{1,2})-(\d{2,4})\s*al\s*(\d{1,2})-(\d{1,2})-(\d{2,4})/i);if(!m)return null;const y=v=>v.length===2?2000+ +v:+v;const b=s.slice(0,m.index).replace(/[()]/g,' ').trim().toUpperCase();if(!b)return null;return{b,d:new Date(y(m[3]),m[2]-1,+m[1]),h:new Date(y(m[6]),m[5]-1,+m[4],23,59)};}
 async function cargarOfertas(f){
   const ok=await ensureXLSX();if(!ok)throw 'Necesitas internet una vez para leer el Excel.';
   const wb=XLSX.read(await f.arrayBuffer(),{type:'array'});const hoy=new Date(),list=[];
