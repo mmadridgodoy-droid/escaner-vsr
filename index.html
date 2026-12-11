@@ -118,6 +118,29 @@ a.btn{text-decoration:none;display:inline-flex;align-items:center;justify-conten
 .res{border-radius:12px;padding:12px;margin:12px 0 4px;border:2px solid var(--line);background:#fff}.res.ok{border-color:var(--green)}.res.no{border-color:var(--red)}
 .res b{font-size:16px}.res .m{font-size:13px;color:var(--slate)}.res .st{font-size:26px;font-weight:800;float:right;line-height:1}
 .bit{display:flex;justify-content:space-between;gap:10px;align-items:center;padding:10px 0;border-bottom:1px solid var(--line)}.bit b{font-size:14px}.bit .m{font-size:12.5px;color:var(--slate)}
+
+/* v6.2 diseño */
+body.ses{padding-bottom:calc(78px + env(safe-area-inset-bottom))}
+[data-panel=esc] .prog,[data-panel=esc] .counts{display:none}
+#strip .chip{white-space:nowrap}
+.card{border-radius:18px;box-shadow:0 1px 2px rgba(20,17,15,.04),0 8px 24px rgba(20,17,15,.06)}
+#strip{gap:8px}.stbtn{margin-left:auto;white-space:nowrap;background:rgba(255,255,255,.16);color:#fff;border:1px solid rgba(255,255,255,.35);border-radius:99px;font:700 12.5px inherit;padding:6px 12px;min-height:32px;cursor:pointer}
+#actbar{position:fixed;left:0;right:0;bottom:0;padding:6px 8px calc(6px + env(safe-area-inset-bottom));background:rgba(255,255,255,.96);box-shadow:0 -6px 20px rgba(20,17,15,.08)}
+#actbar .vtabs{position:static;margin:0;padding:0;background:transparent;gap:2px}
+#actbar .vtabs button{border:0;background:transparent;min-height:54px;border-radius:14px;color:var(--slate);font-size:21px}
+#actbar .vtabs button span{font-size:11.5px;letter-spacing:.2px}
+#actbar .vtabs button.on{background:rgba(122,31,43,.10);color:var(--wine)}
+#actbar .vtabs button.on span{color:var(--wine)}
+.hero{display:grid;grid-template-columns:auto minmax(0,1fr);gap:16px;align-items:center;background:linear-gradient(135deg,#7A1F2B,#4E1119);color:#fff;border:0}
+.hero .ring{position:relative;width:104px;height:104px}.hero .ring svg{width:104px;height:104px;transform:rotate(-90deg)}
+.hero .ring b{position:absolute;inset:0;display:grid;place-items:center;font-size:26px;font-weight:800}
+.hero .k{font-size:12px;opacity:.8;text-transform:uppercase;letter-spacing:.6px;font-weight:700}.hero .t{font-size:18px;font-weight:800;line-height:1.2;margin:2px 0 8px}
+.hero .chips2{display:flex;flex-wrap:wrap;gap:6px}.hero .chips2 span{background:rgba(255,255,255,.14);border-radius:99px;padding:4px 10px;font-size:12.5px;font-weight:700;white-space:nowrap}
+.tile{display:grid;grid-template-columns:44px minmax(0,1fr) auto;gap:12px;align-items:center;width:100%;text-align:left;text-decoration:none;color:var(--text);background:#fff;border:1px solid var(--line);border-radius:14px;padding:12px;margin-top:10px;font:inherit;cursor:pointer}
+.tile .ti{width:44px;height:44px;border-radius:12px;background:var(--paper);display:grid;place-items:center;font-size:22px}.tile b{display:block;font-size:15.5px}.tile small{color:var(--slate);font-size:12.5px}.tile .go{font-size:24px;color:var(--wine)}
+.pcamp{font:800 12px inherit;text-transform:uppercase;letter-spacing:.6px;color:var(--wine);margin:14px 0 4px}
+.prow{display:flex;justify-content:space-between;gap:10px;padding:9px 0;border-bottom:1px solid var(--line);font-size:14px}.prow .pp{font-weight:800;white-space:nowrap;color:var(--wine)}
+@media (prefers-reduced-motion:no-preference){.hero .ring circle.v{transition:stroke-dashoffset .6s ease}}
 </style>
 </head>
 <body>
@@ -131,6 +154,7 @@ a.btn{text-decoration:none;display:inline-flex;align-items:center;justify-conten
   <span>📍 <b id="stStore">—</b></span>
   <span class="chip" id="stChain">—</span>
   <span class="chip found" id="stProg">0 / 0</span>
+  <button id="btnBack" class="stbtn">Cambiar sala</button>
 </div>
 
 <div class="wrap" id="setup">
@@ -168,14 +192,9 @@ a.btn{text-decoration:none;display:inline-flex;align-items:center;justify-conten
 </div>
 
 <div class="wrap hide" id="scan">
-  <nav class="vtabs" id="vtabs">
-    <button class="on" data-tab="esc">📷<span>Escanear</span></button>
-    <button data-tab="bus">🔎<span>Buscar</span></button>
-    <button data-tab="lis">📋<span>Lista</span></button>
-    <button data-tab="ofe">🏷<span>Ofertas</span></button>
-    <button data-tab="mat">📘<span>Material</span></button>
-  </nav>
+
   <section data-panel="esc">
+  <div class="card hero" id="hero"></div>
   <div class="card">
     <input type="file" id="shot" accept="image/*" capture="environment" class="hide">
     <button class="btn big" id="btnShot">📷 Escanear producto (foto)</button>
@@ -218,6 +237,7 @@ a.btn{text-decoration:none;display:inline-flex;align-items:center;justify-conten
   </section>
   <section data-panel="lis" class="hide">
   <div class="card">
+    <button class="btn amber" id="btnExport" style="width:100%;margin-bottom:12px">⬇ Descargar NO encontrados</button>
     <div class="seg">
       <button class="on" data-filter="all">Todos</button>
       <button data-filter="miss">Faltantes</button>
@@ -233,19 +253,22 @@ a.btn{text-decoration:none;display:inline-flex;align-items:center;justify-conten
   </section>
   <section data-panel="mat" class="hide">
   <div class="card">
-    <p class="eyebrow">Material Santa Rita</p>
-    <a class="btn big" style="width:100%;margin-bottom:10px" href="https://reposicionvsr.cl/foto-del-exito.php" target="_blank" rel="noopener">📸 Foto del Éxito</a>
-    <a class="btn big ghost" style="width:100%" href="https://reposicionvsr.cl/foto-del-exito.php" target="_blank" rel="noopener">📘 Catálogo de promociones</a>
-    <p class="hint">Se abren en la página de Santa Rita (necesita internet).</p>
+    <p class="eyebrow">Material y promociones</p>
+    <a class="tile" href="https://reposicionvsr.cl/foto-del-exito.php" target="_blank" rel="noopener"><span class="ti">🌐</span><span><b>Portal Reposición VSR</b><small>Foto del éxito, catálogo y manuales de Santa Rita</small></span><span class="go">›</span></a>
+    <button class="tile" id="btnPromoVer"><span class="ti">🏷</span><span><b id="promoTit">Promociones de la cadena</b><small id="promoSub">Todas las ofertas vigentes de esta bandera, desde tu Excel</small></span><span class="go">›</span></button>
   </div>
+  <div class="card hide" id="promoView"></div>
   </section>
 </div>
 
 <div id="actbar" class="hide">
-  <div class="row-btns">
-    <button class="btn ghost sm" id="btnBack">‹ Cambiar sala</button>
-    <button class="btn amber" id="btnExport">⬇ Descargar NO encontrados</button>
-  </div>
+  <nav class="vtabs" id="vtabs">
+    <button class="on" data-tab="esc">📷<span>Escanear</span></button>
+    <button data-tab="bus">🔎<span>Buscar</span></button>
+    <button data-tab="lis">📋<span>Lista</span></button>
+    <button data-tab="ofe">🏷<span>Ofertas</span></button>
+    <button data-tab="mat">📘<span>Material</span></button>
+  </nav>
 </div>
 
 <div class="foot" id="foot"></div>
@@ -284,7 +307,7 @@ window.addEventListener('load',async()=>{
   detector=await makeDetector();
   if(detector)engine='native';
   ensureEngine().catch(()=>{});
-  $('#foot').textContent='Escáner VSR · v6.1 · 11-12-2026 · ofertas y foto de góndola';
+  $('#foot').textContent='Escáner VSR · v6.2 · 11-12-2026';
   try{ if(window.EMBED){ DATA=fromEmbed(window.EMBED); $('#cardStore').classList.remove('hide'); setTimeout(()=>$('#storeSearch').focus(),200);} }catch(e){console.error(e);}
 });
 function fromEmbed(E){
@@ -750,7 +773,7 @@ function irTab(t){document.querySelectorAll('#vtabs button').forEach(b=>b.classL
   if(t==='bus')setTimeout(()=>$('#manual').focus(),50);window.scrollTo(0,0);}
 $('#vtabs').addEventListener('click',e=>{const b=e.target.closest('button[data-tab]');if(b)irTab(b.dataset.tab);});
 function ajustarTabs(){const st=$('#strip');$('#vtabs').style.top=(st&&getComputedStyle(st).display!=='none'?st.offsetHeight:0)+'px';}
-window.addEventListener('resize',ajustarTabs);setInterval(ajustarTabs,1500);
+
 const nnV=t=>String(t||'').toUpperCase().normalize('NFD').replace(/[̀-ͯ]/g,'').replace(/(\d)[,.](\d)/g,'$1_$2').replace(/[^A-Z0-9_]+/g,' ').trim();
 function buscarNombre(q){
   const qk=[...keys(q)].filter(k=>!['VINO','DE','LA','EL'].includes(k));if(!qk.length)return;
@@ -772,6 +795,21 @@ $('#btnVoz').addEventListener('click',()=>{const SR=window.SpeechRecognition||wi
 const _onCodeV6=onCode;onCode=function(code,manual){_onCodeV6(code,manual);try{const ean=matchCode(code);const p=ean&&LIST.find(x=>x.ean===ean);const o=ean&&OFFMAP&&OFFMAP.get(ean);
   $('#lastRes').innerHTML=p?`<div class="res ok"><span class="st">${esc(p.stock)}</span><b>✓ ${esc(p.detalle)}</b><div class="m">EAN ${esc(p.ean)} · stock en sala${o?' · <b style="color:var(--wine)">🏷 En oferta '+esc(o.pr)+'</b>':''}</div></div>`
     :`<div class="res no"><b>✕ Código ${esc(digits(code))}</b><div class="m">No está en la lista de esta sala</div></div>`;}catch(e){}};
+
+
+/* ===== v6.2: tablero, promociones de la cadena ===== */
+function pintarHero(){document.body.classList.toggle('ses',!$('#actbar').classList.contains('hide'));const h=$('#hero');if(!h||!STORE)return;const tot=LIST.length,f=LIST.filter(p=>FOUND.has(p.ean)).length,pc=tot?Math.round(f/tot*100):0;
+  const C=2*Math.PI*44,ofs=OFFMAP?[...OFFMAP.keys()]:[],ok=ofs.filter(e=>CARTEL[e]==='ok').length,fa=ofs.filter(e=>CARTEL[e]==='falta').length;
+  h.innerHTML=`<div class="ring"><svg viewBox="0 0 104 104"><circle cx="52" cy="52" r="44" fill="none" stroke="rgba(255,255,255,.18)" stroke-width="10"/><circle class="v" cx="52" cy="52" r="44" fill="none" stroke="#F4C430" stroke-width="10" stroke-linecap="round" stroke-dasharray="${C}" stroke-dashoffset="${C*(1-pc/100)}"/></svg><b>${pc}%</b></div>
+   <div><div class="k">Cobertura de la sala</div><div class="t">${f} de ${tot} productos encontrados</div><div class="chips2"><span>Faltan ${tot-f}</span>${ofs.length?`<span>🏷 ${ofs.length} en oferta</span><span>Cartel ✓ ${ok}</span>${fa?`<span>Falta cartel ${fa}</span>`:''}`:''}</div></div>`;}
+const _renderV62=render;render=function(){_renderV62();try{pintarHero();const b=BANDERA||'';$('#promoTit').textContent=b?`Promociones ${b}`:'Promociones de la cadena';
+  $('#promoSub').textContent=OFERTAS?(b?`${OFERTAS.list.filter(o=>o.b===b).length} ofertas Santa Rita${OFERTAS.list.some(o=>o.b===b&&o.v)?' · última hoja publicada':' vigentes'}`:'Elige la bandera en la pestaña Ofertas'):'Carga el Excel de promociones en la pantalla inicial';}catch(e){}};
+function verPromos(){const v=$('#promoView');if(!OFERTAS||!BANDERA){v.innerHTML='<p class="hint" style="margin:0">'+(OFERTAS?'Primero elige la bandera en la pestaña Ofertas.':'Carga el Excel de promociones en la pantalla inicial.')+'</p>';v.classList.remove('hide');return;}
+  const l=OFERTAS.list.filter(o=>o.b===BANDERA),camps=[...new Set(l.map(o=>o.camp||'Ofertas'))];
+  v.innerHTML=`<p class="eyebrow">Promociones ${esc(BANDERA)} · ${esc(l[0]?.d||'')} al ${esc(l[0]?.h||'')}</p><input type="search" id="promoQ" placeholder="Filtrar promociones…" style="width:100%;margin:4px 0 6px"><div id="promoList"></div>`;
+  const pint=q=>{const k=(q||'').toUpperCase();$('#promoList').innerHTML=camps.map(c=>{const it=l.filter(o=>(o.camp||'Ofertas')===c&&(!k||o.t.toUpperCase().includes(k)));return it.length?`<div class="pcamp">${esc(c)}</div>`+it.map(o=>`<div class="prow"><span>${esc(o.t.split('$')[0].trim())}</span><span class="pp">${esc(o.pr||'')}</span></div>`).join(''):''}).join('')||'<p class="hint">Sin resultados.</p>';};
+  pint('');$('#promoQ').addEventListener('input',e=>pint(e.target.value));v.classList.remove('hide');v.scrollIntoView({behavior:'smooth',block:'start'});}
+$('#btnPromoVer').addEventListener('click',verPromos);
 
 </script>
 </body>
