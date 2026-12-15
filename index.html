@@ -105,7 +105,7 @@ input:focus{outline:none;border-color:var(--wine);background:#fff}
 .foot{color:var(--slate);font-size:11px;text-align:center;padding:6px 16px 20px}
 .warn{background:#FFF4D6;border:1px solid var(--amber-dk);color:#6b5410;border-radius:11px;padding:11px 13px;font-size:13px;line-height:1.45;margin-top:11px}
 .ofit{display:flex;gap:10px;align-items:center;justify-content:space-between;padding:10px 0;border-bottom:1px solid var(--line)}.ofit b{font-size:14px}.ofit .m,.oft .m{font-size:12.5px;color:var(--slate)}
-.ofb{display:flex;flex-direction:column;gap:6px;flex:0 0 auto}.btn.red{background:var(--red);color:#fff;border-color:var(--red)}
+.ofb{display:flex;flex-direction:column;gap:6px;flex:0 0 auto}.ofk{cursor:pointer}.ofk.sel{outline:3px solid var(--wine);outline-offset:-3px}.btn.red{background:var(--red);color:#fff;border-color:var(--red)}
 .ofb2{background:#FFF4D6;color:#6b5410;border-radius:99px;padding:1px 8px;font-weight:700;font-size:11.5px}.ofb2.bad{background:var(--red);color:#fff}.ofb2.good{background:var(--green);color:#fff}
 #ofAlert{position:fixed;left:12px;right:12px;bottom:86px;z-index:40;max-width:640px;margin:0 auto}#ofAlert .oft{background:#fff;border:2px solid var(--wine);border-radius:14px;padding:12px 14px;box-shadow:0 10px 30px rgba(0,0,0,.25);font-size:14px}
 #gz{position:fixed;inset:0;z-index:50;background:rgba(20,17,15,.55);display:flex;align-items:flex-end;justify-content:center}#gz .sheet{background:var(--paper);width:100%;max-width:680px;max-height:85vh;overflow:auto;border-radius:18px 18px 0 0;padding:16px 16px calc(16px + env(safe-area-inset-bottom))}
@@ -2612,7 +2612,7 @@ window.addEventListener('load',async()=>{
   detector=await makeDetector();
   if(detector)engine='native';
   ensureEngine().catch(()=>{});
-  $('#foot').textContent='Escáner VSR · v6.5 · 14-12-2026';
+  $('#foot').textContent='Escáner VSR · v6.6 · 15-12-2026';
   try{ if(window.EMBED){ DATA=fromEmbed(window.EMBED); $('#cardStore').classList.remove('hide'); setTimeout(()=>$('#storeSearch').focus(),200);} }catch(e){console.error(e);}
   setTimeout(()=>{try{avImport()}catch(e){console.error(e)}},300);
 });
@@ -2890,7 +2890,9 @@ function zip(files){const enc=new TextEncoder();const u16=n=>[n&255,(n>>8)&255];
   const out=new Uint8Array(total);let o=0;for(const p of all){out.set(p,o);o+=p.length;}return out;}
 function colL(n){let s='';n++;while(n>0){let m=(n-1)%26;s=String.fromCharCode(65+m)+s;n=(n-1-m)/26|0;}return s;}
 function xesc(s){return String(s).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;');}
-function sheetXml(rows){let r='';rows.forEach((row,ri)=>{let cells='';row.forEach((val,ci)=>{const ref=colL(ci)+(ri+1);if(typeof val==='number'&&isFinite(val))cells+=`<c r="${ref}"><v>${val}</v></c>`;else cells+=`<c r="${ref}" t="inlineStr"><is><t xml:space="preserve">${xesc(val==null?'':val)}</t></is></c>`;});r+=`<row r="${ri+1}">${cells}</row>`;});return `<?xml version="1.0" encoding="UTF-8" standalone="yes"?><worksheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main"><sheetData>${r}</sheetData></worksheet>`;}
+function sheetXml(rows){let r='';rows.forEach((row,ri)=>{let cells='';row.forEach((val,ci)=>{const ref=colL(ci)+(ri+1);if(typeof val==='number'&&isFinite(val))cells+=`<c r="${ref}"><v>${val}</v></c>`;else cells+=`<c r="${ref}" t="inlineStr"><is><t xml:space="preserve">${xesc(val==null?'':val)}</t></is></c>`;});r+=`<row r="${ri+1}">${cells}</row>`;});const nc=Math.max(0,...rows.map(x=>x.length)),wd=[];for(let c=0;c<nc;c++){let m=6;rows.forEach(x=>{const v=x[c];if(v!=null)m=Math.max(m,String(v).length)});wd.push(Math.min(m+2,55));}
+  const big=nc>=3&&rows.length>1,views=big?'<sheetViews><sheetView workbookViewId="0"><pane ySplit="1" topLeftCell="A2" activePane="bottomLeft" state="frozen"/></sheetView></sheetViews>':'',cols=nc?'<cols>'+wd.map((w,i)=>`<col min="${i+1}" max="${i+1}" width="${w}" customWidth="1"/>`).join('')+'</cols>':'',flt=big?`<autoFilter ref="A1:${colL(nc-1)}${rows.length}"/>`:'';
+  return `<?xml version="1.0" encoding="UTF-8" standalone="yes"?><worksheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main">${views}${cols}<sheetData>${r}</sheetData>${flt}</worksheet>`;}
 function buildXlsx(sheets){const enc=new TextEncoder();const files=[];
   files.push({name:'[Content_Types].xml',data:enc.encode(`<?xml version="1.0" encoding="UTF-8" standalone="yes"?><Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types"><Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/><Default Extension="xml" ContentType="application/xml"/><Override PartName="/xl/workbook.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet.main+xml"/>${sheets.map((s,i)=>`<Override PartName="/xl/worksheets/sheet${i+1}.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.worksheet+xml"/>`).join('')}</Types>`)});
   files.push({name:'_rels/.rels',data:enc.encode(`<?xml version="1.0" encoding="UTF-8" standalone="yes"?><Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/officeDocument" Target="xl/workbook.xml"/></Relationships>`)});
@@ -2992,19 +2994,21 @@ function pintarOfertas(){
   const ens=[...OFFMAP.keys()],ok=ens.filter(e=>CARTEL[e]==='ok').length,fa=ens.filter(e=>CARTEL[e]==='falta').length;
   const tot=OFERTAS.list.filter(o=>o.b===BANDERA).length;
   el.innerHTML=`<p class="eyebrow">Ofertas vigentes · ${esc(BANDERA)}</p>${sel}
-   <div class="counts"><div class="c"><div class="n">${ens.length}</div><div class="l">En oferta con stock</div></div><div class="c found"><div class="n">${ok}</div><div class="l">Con cartel</div></div><div class="c miss"><div class="n">${fa}</div><div class="l">Falta cartel</div></div></div>
+   <div class="counts"><div class="c ofk${OFIL==='all'?' sel':''}" data-ofil="all" role="button"><div class="n">${ens.length}</div><div class="l">En oferta con stock</div></div><div class="c found ofk${OFIL==='ok'?' sel':''}" data-ofil="ok" role="button"><div class="n">${ok}</div><div class="l">Con cartel</div></div><div class="c miss ofk${OFIL==='falta'?' sel':''}" data-ofil="falta" role="button"><div class="n">${fa}</div><div class="l">Falta cartel</div></div></div>
    ${venc.has(BANDERA)?'<div class="warn" style="margin:8px 0">El Excel no tiene hoja vigente para esta bandera: se muestran las ofertas de la última hoja publicada. Actualiza el Excel cuando llegue la nueva.</div>':''}<p class="hint" style="margin-top:8px">${tot} ofertas Santa Rita en el período (Excel cargado el ${esc(OFERTAS.cargado)}). El cruce con los productos es por nombre: revisa el precio en el cartel.</p>
    <div class="row-btns" style="margin-top:8px"><button class="btn ghost sm" id="btnOfVer" style="flex:1">Ver productos en oferta</button><button class="btn amber sm" id="btnOfExp" style="flex:1">⬇ Excel de carteles</button></div>
    <div id="ofList" class="hide" style="margin-top:10px"></div>`;
 }
+let OFIL='all';
 function listaOfertasHTML(){
-  const ens=[...OFFMAP.keys()];if(!ens.length)return '<div class="empty">Ningún producto con stock coincide con las ofertas.</div>';
+  const ens=[...OFFMAP.keys()].filter(e=>OFIL==='all'||CARTEL[e]===OFIL);if(OFIL!=='all'&&!ens.length)return '<div class="empty">No hay productos en este filtro.</div>';if(!ens.length)return '<div class="empty">Ningún producto con stock coincide con las ofertas.</div>';
   return ens.map(e=>{const p=LIST.find(x=>x.ean===e),o=OFFMAP.get(e),c=CARTEL[e];
     return `<div class="ofit"><div><b>${esc(p.detalle)}</b><div class="m">${esc(o.t)}${o.camp?' · '+esc(o.camp):''}</div><div class="m">${FOUND.has(e)?'✓ escaneado':'sin escanear'} · EAN ${e}</div></div>
     <div class="ofb"><button class="btn sm ${c==='ok'?'':'ghost'}" data-cartel="ok" data-ean="${e}">✓ Cartel</button><button class="btn sm ${c==='falta'?'red':'ghost'}" data-cartel="falta" data-ean="${e}">✕ Falta</button>${c?`<button class="btn sm ghost" data-cartel="${c}" data-ean="${e}" title="Quitar marca">↩ Quitar</button>`:''}</div></div>`}).join('');
 }
 document.addEventListener('change',e=>{if(e.target&&e.target.id==='ofBand'){BANDERA=e.target.value;try{localStorage.setItem(bkey(STORE.num),BANDERA)}catch(x){}const b=BANDERA;armarOfertasSala();BANDERA=b;render();}});
 document.addEventListener('click',e=>{
+  const k=e.target.closest('[data-ofil]');if(k){OFIL=k.dataset.ofil;render();const l=$('#ofList');if(l){l.classList.remove('hide');l.innerHTML=listaOfertasHTML();l.scrollIntoView({behavior:'smooth',block:'start'});}return;}
   const t=e.target.closest('#btnOfVer,#btnOfExp,[data-cartel],#gzClose');if(!t)return;
   if(t.id==='btnOfVer'){const l=$('#ofList');l.classList.toggle('hide');if(!l.classList.contains('hide'))l.innerHTML=listaOfertasHTML();}
   else if(t.id==='btnOfExp')exportCarteles();
