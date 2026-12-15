@@ -2612,7 +2612,7 @@ window.addEventListener('load',async()=>{
   detector=await makeDetector();
   if(detector)engine='native';
   ensureEngine().catch(()=>{});
-  $('#foot').textContent='Escáner VSR · v6.4 · 14-12-2026';
+  $('#foot').textContent='Escáner VSR · v6.5 · 14-12-2026';
   try{ if(window.EMBED){ DATA=fromEmbed(window.EMBED); $('#cardStore').classList.remove('hide'); setTimeout(()=>$('#storeSearch').focus(),200);} }catch(e){console.error(e);}
   setTimeout(()=>{try{avImport()}catch(e){console.error(e)}},300);
 });
@@ -3109,19 +3109,23 @@ const _onCodeV6=onCode;onCode=function(code,manual){_onCodeV6(code,manual);try{c
 /* ===== v6.4: pasar avance por QR ===== */
 const AV={enc:e=>{try{return BigInt(e).toString(36)}catch(x){return ''}},dec:t=>{try{let n=0n;for(const ch of t)n=n*36n+BigInt(parseInt(ch,36));return n.toString()}catch(x){return ''}}};
 function avURL(){const f=[...FOUND].map(AV.enc).filter(Boolean).join(','),c=Object.entries(CARTEL||{}).map(([e,v])=>AV.enc(e)+':'+(v==='ok'?'o':'f')).join(',');
-  return location.origin+location.pathname+'#av='+encodeURIComponent(STORE.num)+'~'+f+'~'+c}
+  return location.origin+location.pathname+'?av='+encodeURIComponent(STORE.num)+'~'+f+'~'+c}
 document.addEventListener('click',e=>{
   if(e.target.closest('#btnAv')){if(!STORE){toast('ok','Primero elige una sala');return;}
     const u=avURL();try{const q=qrcode(0,'L');q.addData(u);q.make();$('#avQR').innerHTML=q.createSvgTag({cellSize:4,margin:2,scalable:true});const sv=$('#avQR svg');if(sv){sv.style.width='100%';sv.style.height='auto';}}catch(x){$('#avQR').textContent='Demasiados datos para un QR';}
     $('#avT').textContent=STORE.name+' · '+FOUND.size+' escaneados';$('#avS').textContent='Escanéalo con la cámara del iPad y abre el enlace.';$('#avOv').classList.remove('hide');}
   if(e.target.closest('#avClose')||e.target.id==='avOv')$('#avOv').classList.add('hide');
 });
-function avImport(){const m=location.hash.match(/^#av=([^~]*)~([^~]*)~?(.*)$/);if(!m||!DATA)return false;
-  const num=decodeURIComponent(m[1]);history.replaceState(null,'',location.pathname);
-  if(!DATA.salas[num]&&!(DATA.clientes||[]).some(c=>c.num===num)){toast('ok','Esta sala no está en la base de este equipo');return true;}
-  const f=m[2]?m[2].split(',').map(AV.dec).filter(Boolean):[],car={};(m[3]?m[3].split(','):[]).forEach(p=>{const[a,b]=p.split(':');const e=AV.dec(a);if(e)car[e]=b==='o'?'ok':'falta'});
+function avRaw(){let r='';try{r=new URLSearchParams(location.search).get('av')||''}catch(x){}if(!r){const h=decodeURIComponent(location.hash||'');const m=h.match(/av=(.*)$/);if(m)r=m[1]}return r}
+function avImport(tries){const raw=avRaw();if(!raw)return false;if(!DATA){if((tries||0)<40)setTimeout(()=>avImport((tries||0)+1),250);return false}
+  const p=decodeURIComponent(raw).split('~'),num=(p[0]||'').replace(/\D/g,'');history.replaceState(null,'',location.pathname);
+  const msg=t=>{const el=$('#storeMsg');if(el)el.innerHTML='<div class="warn">'+t+'</div>';toast('ok',t)};
+  if(!num){msg('El código QR no trae una sala válida.');return true}
+  if(!DATA.salas[num]&&!(DATA.clientes||[]).some(c=>c.num===num)){msg('La sala '+num+' no está en la base de este equipo. Carga la misma base que en el celular y escanea de nuevo.');return true}
+  const f=p[1]?p[1].split(',').map(AV.dec).filter(Boolean):[],car={};(p[2]?p[2].split(','):[]).forEach(x=>{const[a,b]=x.split(':');const e=AV.dec(a);if(e)car[e]=b==='o'?'ok':'falta'});
   try{localStorage.setItem(pkey(num),JSON.stringify(f));localStorage.setItem(ckey(num),JSON.stringify(car));}catch(x){}
-  pickStore(num);toast('ok','Avance recibido',f.length+' escaneados de '+(DATA.salas[num]||num));return true}
+  pickStore(num);if(!STORE||STORE.num!==num){msg('La sala '+num+' no tiene productos con stock en la base de este equipo.');return true}
+  toast('ok','Avance recibido',f.length+' escaneados de '+(DATA.salas[num]||num));return true}
 window.addEventListener('hashchange',()=>avImport());
 
 /* ===== v6.2: tablero, promociones de la cadena ===== */
