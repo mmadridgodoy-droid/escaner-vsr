@@ -105,7 +105,7 @@ input:focus{outline:none;border-color:var(--wine);background:#fff}
 .foot{color:var(--slate);font-size:11px;text-align:center;padding:6px 16px 20px}
 .warn{background:#FFF4D6;border:1px solid var(--amber-dk);color:#6b5410;border-radius:11px;padding:11px 13px;font-size:13px;line-height:1.45;margin-top:11px}
 .ofit{display:flex;gap:10px;align-items:center;justify-content:space-between;padding:10px 0;border-bottom:1px solid var(--line)}.ofit b{font-size:14px}.ofit .m,.oft .m{font-size:12.5px;color:var(--slate)}
-.ofb{display:flex;gap:6px;flex:0 0 auto}.btn.red{background:var(--red);color:#fff;border-color:var(--red)}
+.ofb{display:flex;flex-direction:column;gap:6px;flex:0 0 auto}.btn.red{background:var(--red);color:#fff;border-color:var(--red)}
 .ofb2{background:#FFF4D6;color:#6b5410;border-radius:99px;padding:1px 8px;font-weight:700;font-size:11.5px}.ofb2.bad{background:var(--red);color:#fff}.ofb2.good{background:var(--green);color:#fff}
 #ofAlert{position:fixed;left:12px;right:12px;bottom:86px;z-index:40;max-width:640px;margin:0 auto}#ofAlert .oft{background:#fff;border:2px solid var(--wine);border-radius:14px;padding:12px 14px;box-shadow:0 10px 30px rgba(0,0,0,.25);font-size:14px}
 #gz{position:fixed;inset:0;z-index:50;background:rgba(20,17,15,.55);display:flex;align-items:flex-end;justify-content:center}#gz .sheet{background:var(--paper);width:100%;max-width:680px;max-height:85vh;overflow:auto;border-radius:18px 18px 0 0;padding:16px 16px calc(16px + env(safe-area-inset-bottom))}
@@ -230,6 +230,7 @@ body.ses{padding-bottom:calc(78px + env(safe-area-inset-bottom))}
       <input type="search" id="manual" placeholder="Código, o nombre del producto" autocomplete="off">
       <button class="btn ghost sm" id="btnVoz" aria-label="Buscar por voz" style="flex:0 0 auto">🎤</button>
       <button class="btn sm" id="btnManual">Buscar</button>
+      <button class="btn ghost sm" id="btnBusClr" aria-label="Borrar búsqueda" style="flex:0 0 auto">✕</button>
     </div>
     <p class="hint">Con un código se registra al tiro. Con un nombre (ej.: "medalla real carmenere 750") aparecen los productos de la sala y tocas el que es.</p>
     <div id="busRes"></div>
@@ -245,7 +246,7 @@ body.ses{padding-bottom:calc(78px + env(safe-area-inset-bottom))}
     </div>
     <input type="search" id="listSearch" placeholder="Filtrar por detalle, cepa o código…">
     <div class="list" id="list"></div>
-    <button class="btn ghost sm" id="btnClear" style="width:100%;margin-top:11px">🧹 Limpiar escaneados de esta sala</button>
+    <button class="btn ghost sm" id="btnClear" style="width:100%;margin-top:11px">🗑 Borrar visita de esta sala (escaneos y carteles)</button>
   </div>
   </section>
   <section data-panel="ofe" class="hide">
@@ -307,7 +308,7 @@ window.addEventListener('load',async()=>{
   detector=await makeDetector();
   if(detector)engine='native';
   ensureEngine().catch(()=>{});
-  $('#foot').textContent='Escáner VSR · v6.2 · 11-12-2026';
+  $('#foot').textContent='Escáner VSR · v6.3 · 14-12-2026';
   try{ if(window.EMBED){ DATA=fromEmbed(window.EMBED); $('#cardStore').classList.remove('hide'); setTimeout(()=>$('#storeSearch').focus(),200);} }catch(e){console.error(e);}
 });
 function fromEmbed(E){
@@ -380,6 +381,7 @@ const fmt=n=>Number.isInteger(n)?n:n.toFixed(1);
 $('#list').addEventListener('click',e=>{const it=e.target.closest('.it');if(!it)return;const ean=it.dataset.ean;if(FOUND.has(ean))FOUND.delete(ean);else FOUND.add(ean);saveProgress();render();});
 document.querySelectorAll('.seg button').forEach(b=>b.addEventListener('click',()=>{document.querySelectorAll('.seg button').forEach(x=>x.classList.remove('on'));b.classList.add('on');listFilter=b.dataset.filter;render();}));
 $('#listSearch').addEventListener('input',render);
+$('#btnBusClr').addEventListener('click',()=>{$('#manual').value='';$('#busRes').innerHTML='';$('#manual').focus();});
 $('#manual').addEventListener('keydown',e=>{if(e.key==='Enter')$('#btnManual').click();});
 $('#btnManual').addEventListener('click',()=>{const v=$('#manual').value.trim();if(!v)return;if(/[a-záéíóúñ]/i.test(v)){buscarNombre(v);return;}onCode(v,true);$('#manual').value='';$('#busRes').innerHTML='';});
 
@@ -524,9 +526,10 @@ function loadProgress(num){try{const r=localStorage.getItem(pkey(num));return ne
 /* ---------- back ---------- */
 $('#btnClear').addEventListener('click',()=>{
   if(!STORE)return;
-  if(FOUND.size===0){toast('ok','No hay escaneados que limpiar');return;}
-  if(confirm('¿Borrar los '+FOUND.size+' productos escaneados de '+STORE.name+'? No se puede deshacer.')){
-    FOUND.clear();EXTRAS=[];saveProgress();render();toast('ok','Escaneados borrados','Empiezas de cero en esta sala');
+  const nc=Object.keys(CARTEL||{}).length;
+  if(FOUND.size===0&&!nc){toast('ok','No hay nada que borrar en esta sala');return;}
+  if(confirm('¿Borrar la visita de '+STORE.name+'? Se eliminan '+FOUND.size+' escaneos y '+nc+' carteles marcados. No se puede deshacer.')){
+    FOUND.clear();EXTRAS=[];CARTEL={};saveCartel();saveProgress();render();toast('ok','Visita borrada','Empiezas de cero en esta sala');
   }
 });
 $('#btnBack').addEventListener('click',()=>{
@@ -693,7 +696,7 @@ function listaOfertasHTML(){
   const ens=[...OFFMAP.keys()];if(!ens.length)return '<div class="empty">Ningún producto con stock coincide con las ofertas.</div>';
   return ens.map(e=>{const p=LIST.find(x=>x.ean===e),o=OFFMAP.get(e),c=CARTEL[e];
     return `<div class="ofit"><div><b>${esc(p.detalle)}</b><div class="m">${esc(o.t)}${o.camp?' · '+esc(o.camp):''}</div><div class="m">${FOUND.has(e)?'✓ escaneado':'sin escanear'} · EAN ${e}</div></div>
-    <div class="ofb"><button class="btn sm ${c==='ok'?'':'ghost'}" data-cartel="ok" data-ean="${e}">✓ Cartel</button><button class="btn sm ${c==='falta'?'red':'ghost'}" data-cartel="falta" data-ean="${e}">✕ Falta</button></div></div>`}).join('');
+    <div class="ofb"><button class="btn sm ${c==='ok'?'':'ghost'}" data-cartel="ok" data-ean="${e}">✓ Cartel</button><button class="btn sm ${c==='falta'?'red':'ghost'}" data-cartel="falta" data-ean="${e}">✕ Falta</button>${c?`<button class="btn sm ghost" data-cartel="${c}" data-ean="${e}" title="Quitar marca">↩ Quitar</button>`:''}</div></div>`}).join('');
 }
 document.addEventListener('change',e=>{if(e.target&&e.target.id==='ofBand'){BANDERA=e.target.value;try{localStorage.setItem(bkey(STORE.num),BANDERA)}catch(x){}const b=BANDERA;armarOfertasSala();BANDERA=b;render();}});
 document.addEventListener('click',e=>{
