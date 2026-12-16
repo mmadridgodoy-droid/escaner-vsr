@@ -2612,7 +2612,7 @@ window.addEventListener('load',async()=>{
   detector=await makeDetector();
   if(detector)engine='native';
   ensureEngine().catch(()=>{});
-  $('#foot').textContent='Escáner VSR · v6.6 · 15-12-2026';
+  $('#foot').textContent='Escáner VSR · v6.7 · 16-12-2026';
   try{ if(window.EMBED){ DATA=fromEmbed(window.EMBED); $('#cardStore').classList.remove('hide'); setTimeout(()=>$('#storeSearch').focus(),200);} }catch(e){console.error(e);}
   setTimeout(()=>{try{avImport()}catch(e){console.error(e)}},300);
 });
@@ -2950,7 +2950,13 @@ function match(ok,pk){const b=BR.filter(x=>ok.has(x));if(!b.length)return false;
 
 /* ===================== v5.4: ofertas, foto de góndola, enlaces, cámara ===================== */
 const VSR_LINK='https://reposicionvsr.cl/foto-del-exito.php';
-let OFERTAS=null,OFFMAP=new Map(),CARTEL={},BANDERA='';
+let OFERTAS=null,OFFMAP=new Map(),CARTEL={},BANDERA='',PEDIT=null;
+/* precios de oferta corregidos en sala (se guardan por bandera + oferta, valen para todas las salas de esa bandera) */
+let PFIX={};try{PFIX=JSON.parse(localStorage.getItem('vsr_pfix')||'{}')}catch(e){}
+const pfKey=o=>(BANDERA||'')+'|'+o.t;
+const effPr=o=>(o&&PFIX[pfKey(o)])||(o?o.pr:'')||'';
+function fmtFix(v,orig){v=String(v||'').trim();if(!v)return '';const pre=(String(orig||'').match(/^\s*(\d+\s*x)\s*/i)||[])[1];
+  if(/^[\d.\s$]+$/.test(v)){const n=Number(v.replace(/[^\d]/g,''));if(!n)return '';v='$'+n.toLocaleString('es-CL');if(pre)v=pre.replace(/\s+/g,'')+' '+v}return v}
 const BAND_ALIAS={'STA ISA':'SISA','STA ISAL':'SISA','STA ISBA':'SISA','SANTA ISABEL':'SISA','STA.ISABEL':'SISA'};
 const ckey=num=>'vsr_cartel_'+num,bkey=num=>'vsr_band_'+num;
 try{OFERTAS=JSON.parse(localStorage.getItem('vsr_ofertas')||'null')}catch(e){}
@@ -3003,12 +3009,17 @@ let OFIL='all';
 function listaOfertasHTML(){
   const ens=[...OFFMAP.keys()].filter(e=>OFIL==='all'||CARTEL[e]===OFIL);if(OFIL!=='all'&&!ens.length)return '<div class="empty">No hay productos en este filtro.</div>';if(!ens.length)return '<div class="empty">Ningún producto con stock coincide con las ofertas.</div>';
   return ens.map(e=>{const p=LIST.find(x=>x.ean===e),o=OFFMAP.get(e),c=CARTEL[e];
-    return `<div class="ofit"><div><b>${esc(p.detalle)}</b><div class="m">${esc(o.t)}${o.camp?' · '+esc(o.camp):''}</div><div class="m">${FOUND.has(e)?'✓ escaneado':'sin escanear'} · EAN ${e}</div></div>
-    <div class="ofb"><button class="btn sm ${c==='ok'?'':'ghost'}" data-cartel="ok" data-ean="${e}">✓ Cartel</button><button class="btn sm ${c==='falta'?'red':'ghost'}" data-cartel="falta" data-ean="${e}">✕ Falta</button>${c?`<button class="btn sm ghost" data-cartel="${c}" data-ean="${e}" title="Quitar marca">↩ Quitar</button>`:''}</div></div>`}).join('');
+    const fx=PFIX[pfKey(o)];
+    return `<div class="ofit"><div><b>${esc(p.detalle)}</b><div class="m">${esc(o.t)}${o.camp?' · '+esc(o.camp):''}</div><div class="m" style="font-size:14px">Precio: <b style="color:var(--wine)">${esc(effPr(o)||'–')}</b>${fx?` <span style="text-decoration:line-through;opacity:.6">${esc(o.pr||'')}</span> · corregido`:''}</div><div class="m">${FOUND.has(e)?'✓ escaneado':'sin escanear'} · EAN ${e}</div>
+    ${PEDIT===e?`<div class="pfx" style="display:flex;gap:6px;margin-top:8px;flex-wrap:wrap"><input id="pfIn" inputmode="numeric" placeholder="Precio en sala, ej: 3990" value="${esc(fx||'')}" style="flex:1 1 140px;min-height:42px;font-size:17px;padding:0 10px;border:1px solid #ccc;border-radius:10px"><button class="btn sm" data-pfsave="${e}">Guardar</button>${fx?`<button class="btn sm ghost" data-pfdel="${e}">Volver al del catálogo</button>`:''}<button class="btn sm ghost" data-pfcancel="1">Cancelar</button></div>`:''}</div>
+    <div class="ofb"><button class="btn sm ghost" data-pfedit="${e}">✏️ Precio</button><button class="btn sm ${c==='ok'?'':'ghost'}" data-cartel="ok" data-ean="${e}">✓ Cartel</button><button class="btn sm ${c==='falta'?'red':'ghost'}" data-cartel="falta" data-ean="${e}">✕ Falta</button>${c?`<button class="btn sm ghost" data-cartel="${c}" data-ean="${e}" title="Quitar marca">↩ Quitar</button>`:''}</div></div>`}).join('');
 }
 document.addEventListener('change',e=>{if(e.target&&e.target.id==='ofBand'){BANDERA=e.target.value;try{localStorage.setItem(bkey(STORE.num),BANDERA)}catch(x){}const b=BANDERA;armarOfertasSala();BANDERA=b;render();}});
 document.addEventListener('click',e=>{
   const k=e.target.closest('[data-ofil]');if(k){OFIL=k.dataset.ofil;render();const l=$('#ofList');if(l){l.classList.remove('hide');l.innerHTML=listaOfertasHTML();l.scrollIntoView({behavior:'smooth',block:'start'});}return;}
+  const pf=e.target.closest('[data-pfedit],[data-pfsave],[data-pfdel],[data-pfcancel]');if(pf){const d=pf.dataset,o=OFFMAP.get(d.pfedit||d.pfsave||d.pfdel);
+    if(d.pfedit){PEDIT=d.pfedit}else if(d.pfcancel){PEDIT=null}else if(d.pfsave&&o){const v=fmtFix(($('#pfIn')||{}).value,o.pr);if(!v){toast('err','Escribe el precio');return}if(v===o.pr)delete PFIX[pfKey(o)];else PFIX[pfKey(o)]=v;PEDIT=null;toast('ok','Precio corregido',v)}else if(d.pfdel&&o){delete PFIX[pfKey(o)];PEDIT=null;toast('ok','Vuelve al precio del catálogo')}
+    try{localStorage.setItem('vsr_pfix',JSON.stringify(PFIX))}catch(x){}const l=$('#ofList');if(l){l.innerHTML=listaOfertasHTML();if(PEDIT){const i=$('#pfIn');if(i){i.focus();i.scrollIntoView({block:'center'})}}}return;}
   const t=e.target.closest('#btnOfVer,#btnOfExp,[data-cartel],#gzClose');if(!t)return;
   if(t.id==='btnOfVer'){const l=$('#ofList');l.classList.toggle('hide');if(!l.classList.contains('hide'))l.innerHTML=listaOfertasHTML();}
   else if(t.id==='btnOfExp')exportCarteles();
@@ -3019,16 +3030,16 @@ document.addEventListener('click',e=>{
 });
 function exportCarteles(){
   const ens=[...OFFMAP.keys()];if(!ens.length){toast('err','No hay productos en oferta');return;}
-  const head=['Estado cartel','Producto','Código de Barra','Oferta','Precio','Campaña','Vigencia','Escaneado','Stock'];
+  const head=['Estado cartel','Producto','Código de Barra','Oferta','Precio','Precio corregido en sala','Campaña','Vigencia','Escaneado','Stock'];
   const est=e=>CARTEL[e]==='falta'?'FALTA CARTEL':CARTEL[e]==='ok'?'Con cartel':'Sin revisar';
   const ord={'FALTA CARTEL':0,'Sin revisar':1,'Con cartel':2};
-  const rows=ens.map(e=>{const p=LIST.find(x=>x.ean===e),o=OFFMAP.get(e);return [est(e),p.detalle,e,o.t,o.pr,o.camp,o.d+' al '+o.h,FOUND.has(e)?'Sí':'No',p.stock];}).sort((a,b)=>ord[a[0]]-ord[b[0]]);
+  const rows=ens.map(e=>{const p=LIST.find(x=>x.ean===e),o=OFFMAP.get(e);return [est(e),p.detalle,e,o.t,effPr(o),PFIX[pfKey(o)]?'Sí (catálogo: '+(o.pr||'')+')':'',o.camp,o.d+' al '+o.h,FOUND.has(e)?'Sí':'No',p.stock];}).sort((a,b)=>ord[a[0]]-ord[b[0]]);
   const f=new Date(),safe=s=>String(s).replace(/[^\w\-]+/g,'_').slice(0,40);
   try{download(`Carteles_${safe(STORE.name)}_${f.toISOString().slice(0,10)}.xlsx`,buildXlsx([{name:'Carteles',rows:[head,...rows]},{name:'Resumen',rows:[['Sala',STORE.name],['Bandera',BANDERA],['Fecha',f.toLocaleString('es-CL')],['En oferta con stock',ens.length],['Con cartel',ens.filter(e=>CARTEL[e]==='ok').length],['Falta cartel',ens.filter(e=>CARTEL[e]==='falta').length]]}]));toast('ok','Excel de carteles generado');}catch(err){toast('err','No se pudo generar el Excel');}
 }
 /* --- aviso de oferta al escanear --- */
 function avisoOferta(ean){const o=OFFMAP.get(ean);if(!o||CARTEL[ean])return;const p=LIST.find(x=>x.ean===ean);
-  const el=$('#ofAlert');el.innerHTML=`<div class="oft"><b>🏷 En oferta: ${esc(o.pr||'')}</b><div>${esc(p?p.detalle:ean)}</div><div class="m">${esc(o.t)}</div><div style="margin:8px 0 4px;font-weight:700">¿Tiene el cartel de oferta?</div>
+  const el=$('#ofAlert');el.innerHTML=`<div class="oft"><b>🏷 En oferta: ${esc(effPr(o))}</b><div>${esc(p?p.detalle:ean)}</div><div class="m">${esc(o.t)}</div><div style="margin:8px 0 4px;font-weight:700">¿Tiene el cartel de oferta?</div>
    <div class="ofb"><button class="btn sm" data-cartel="ok" data-ean="${ean}">✓ Sí, tiene</button><button class="btn sm red" data-cartel="falta" data-ean="${ean}">✕ Falta cartel</button></div></div>`;
   el.classList.remove('hide');beep(660,.12,'triangle');clearTimeout(window._ofT);window._ofT=setTimeout(()=>el.classList.add('hide'),12000);}
 document.addEventListener('click',e=>{const t=e.target.closest('#ofAlert [data-cartel]');if(t)setTimeout(()=>$('#ofAlert').classList.add('hide'),150);},true);
@@ -3053,7 +3064,7 @@ async function fotoGondola(file){
     const ok=res.filter(r=>r.ean),of=ok.filter(r=>OFFMAP.has(r.ean));
     $('#gzBody').innerHTML=!codes.length?'<div class="empty">No se leyó ningún código. Acércate a los flejes o etiquetas (1 a 2 metros de góndola), con buena luz y la foto derecha.</div>':
       `<p class="lead" style="margin:0 0 8px">${codes.length} códigos leídos · ${ok.length} de esta sala · ${ok.filter(r=>r.nuevo).length} nuevos marcados${of.length?` · <b>${of.length} en oferta</b>`:''}</p>`+
-      ok.map(r=>{const p=LIST.find(x=>x.ean===r.ean),o=OFFMAP.get(r.ean),c=CARTEL[r.ean];return `<div class="ofit"><div><b>${esc(p.detalle)}</b><div class="m">${r.nuevo?'Nuevo ✓':'Ya estaba escaneado'} · EAN ${r.ean}</div>${o?`<div class="m" style="color:var(--wine);font-weight:700">🏷 En oferta ${esc(o.pr)} — ¿tiene cartel?</div>`:''}</div>${o?`<div class="ofb"><button class="btn sm ${c==='ok'?'':'ghost'}" data-cartel="ok" data-ean="${r.ean}">✓ Cartel</button><button class="btn sm ${c==='falta'?'red':'ghost'}" data-cartel="falta" data-ean="${r.ean}">✕ Falta</button></div>`:''}</div>`}).join('')+
+      ok.map(r=>{const p=LIST.find(x=>x.ean===r.ean),o=OFFMAP.get(r.ean),c=CARTEL[r.ean];return `<div class="ofit"><div><b>${esc(p.detalle)}</b><div class="m">${r.nuevo?'Nuevo ✓':'Ya estaba escaneado'} · EAN ${r.ean}</div>${o?`<div class="m" style="color:var(--wine);font-weight:700">🏷 En oferta ${esc(effPr(o))} — ¿tiene cartel?</div>`:''}</div>${o?`<div class="ofb"><button class="btn sm ${c==='ok'?'':'ghost'}" data-cartel="ok" data-ean="${r.ean}">✓ Cartel</button><button class="btn sm ${c==='falta'?'red':'ghost'}" data-cartel="falta" data-ean="${r.ean}">✕ Falta</button></div>`:''}</div>`}).join('')+
       (res.filter(r=>r.code).length?`<p class="hint">Fuera de la lista de esta sala: ${res.filter(r=>r.code).map(r=>r.code).join(', ')}</p>`:'');
     $('#gz').classList.remove('hide');beep(880,.1,'sine');
   }catch(err){toast('err','No se pudo leer la foto');}
@@ -3062,7 +3073,7 @@ async function fotoGondola(file){
 /* --- enganches con la app existente --- */
 const _render0=render;render=function(){_render0();try{
   document.querySelectorAll('#list .it[data-ean]').forEach(it=>{const o=OFFMAP.get(it.dataset.ean);if(!o||it.querySelector('.ofb2'))return;const c=CARTEL[it.dataset.ean];
-    const m=it.querySelector('.meta');if(m)m.insertAdjacentHTML('beforeend',`<span class="ofb2 ${c==='falta'?'bad':c==='ok'?'good':''}">🏷 ${esc(o.pr||'Oferta')}${c==='falta'?' · falta cartel':c==='ok'?' · cartel ✓':''}</span>`);});
+    const m=it.querySelector('.meta');if(m)m.insertAdjacentHTML('beforeend',`<span class="ofb2 ${c==='falta'?'bad':c==='ok'?'good':''}">🏷 ${esc(effPr(o)||'Oferta')}${c==='falta'?' · falta cartel':c==='ok'?' · cartel ✓':''}</span>`);});
   pintarOfertas();}catch(e){}};
 const _onCode0=onCode;onCode=function(code,manual){const before=new Set(FOUND);_onCode0(code,manual);const ean=matchCode(code);if(ean&&OFFMAP.has(ean)&&(!before.has(ean)||!CARTEL[ean]))avisoOferta(ean);};
 const _start0=startSession;startSession=function(){armarOfertasSala();_start0();};
@@ -3142,7 +3153,7 @@ const _renderV62=render;render=function(){_renderV62();try{pintarHero();const b=
 function verPromos(){const v=$('#promoView');if(!OFERTAS||!BANDERA){v.innerHTML='<p class="hint" style="margin:0">'+(OFERTAS?'Primero elige la bandera en la pestaña Ofertas.':'Carga el Excel de promociones en la pantalla inicial.')+'</p>';v.classList.remove('hide');return;}
   const l=OFERTAS.list.filter(o=>o.b===BANDERA),camps=[...new Set(l.map(o=>o.camp||'Ofertas'))];
   v.innerHTML=`<p class="eyebrow">Promociones ${esc(BANDERA)} · ${esc(l[0]?.d||'')} al ${esc(l[0]?.h||'')}</p><input type="search" id="promoQ" placeholder="Filtrar promociones…" style="width:100%;margin:4px 0 6px"><div id="promoList"></div>`;
-  const pint=q=>{const k=(q||'').toUpperCase();$('#promoList').innerHTML=camps.map(c=>{const it=l.filter(o=>(o.camp||'Ofertas')===c&&(!k||o.t.toUpperCase().includes(k)));return it.length?`<div class="pcamp">${esc(c)}</div>`+it.map(o=>`<div class="prow"><span>${esc(o.t.split('$')[0].trim())}</span><span class="pp">${esc(o.pr||'')}</span></div>`).join(''):''}).join('')||'<p class="hint">Sin resultados.</p>';};
+  const pint=q=>{const k=(q||'').toUpperCase();$('#promoList').innerHTML=camps.map(c=>{const it=l.filter(o=>(o.camp||'Ofertas')===c&&(!k||o.t.toUpperCase().includes(k)));return it.length?`<div class="pcamp">${esc(c)}</div>`+it.map(o=>`<div class="prow"><span>${esc(o.t.split('$')[0].trim())}</span><span class="pp">${esc(effPr(o))}</span></div>`).join(''):''}).join('')||'<p class="hint">Sin resultados.</p>';};
   pint('');$('#promoQ').addEventListener('input',e=>pint(e.target.value));v.classList.remove('hide');v.scrollIntoView({behavior:'smooth',block:'start'});}
 $('#btnPromoVer').addEventListener('click',verPromos);
 
