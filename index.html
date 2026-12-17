@@ -2612,7 +2612,7 @@ window.addEventListener('load',async()=>{
   detector=await makeDetector();
   if(detector)engine='native';
   ensureEngine().catch(()=>{});
-  $('#foot').textContent='Escáner VSR · v6.7 · 16-12-2026';
+  $('#foot').textContent='Escáner VSR · v6.8 · 17-12-2026';
   try{ if(window.EMBED){ DATA=fromEmbed(window.EMBED); $('#cardStore').classList.remove('hide'); setTimeout(()=>$('#storeSearch').focus(),200);} }catch(e){console.error(e);}
   setTimeout(()=>{try{avImport()}catch(e){console.error(e)}},300);
 });
@@ -3157,6 +3157,14 @@ function verPromos(){const v=$('#promoView');if(!OFERTAS||!BANDERA){v.innerHTML=
   pint('');$('#promoQ').addEventListener('input',e=>pint(e.target.value));v.classList.remove('hide');v.scrollIntoView({behavior:'smooth',block:'start'});}
 $('#btnPromoVer').addEventListener('click',verPromos);
 
+
+/* ===== v6.8: ahorro de batería y volver donde estabas ===== */
+function vsrPosSave(){try{if(typeof STORE==='undefined'||!STORE)return;const t=(document.querySelector('#vtabs button.on')||{}).dataset;localStorage.setItem('vsr_pos',JSON.stringify({num:STORE.num,tab:t?t.tab:'esc',y:Math.round(scrollY||0),t:Date.now(),d:new Date().toDateString()}))}catch(e){}}
+document.addEventListener('visibilitychange',()=>{if(document.hidden){vsrPosSave();try{if(typeof stream!=='undefined'&&stream&&typeof stopCam==='function'){stopCam();const w=$('#liveWrap');if(w)w.classList.add('hide');const b=$('#btnLive');if(b)b.textContent='⚡ Cámara en vivo (escaneo continuo)';}}catch(e){}}});
+window.addEventListener('pagehide',vsrPosSave);
+(function vsrPosRestore(){let o=null;try{o=JSON.parse(localStorage.getItem('vsr_pos')||'null')}catch(e){}
+  if(!o||o.d!==new Date().toDateString()||Date.now()-o.t>8*3600e3)return;if(/[?#]av=/.test(location.href))return;
+  let n=0;const go=()=>{n++;try{if(typeof STORE!=='undefined'&&STORE)return;if(typeof DATA!=='undefined'&&DATA&&DATA.salas){if(!DATA.salas[o.num])return;pickStore(o.num);setTimeout(()=>{try{if(o.tab)irTab(o.tab);window.scrollTo(0,o.y||0)}catch(e){}},80);return}}catch(e){return}if(n<60)setTimeout(go,250)};setTimeout(go,300)})();
 </script>
 </body>
 </html>
